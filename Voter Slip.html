@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voter Slip</title>
+<meta name="claude:search" content="Voter slip printer for phones. Import a voter list from a CSV file with an optional booth column, search or filter it, preview the slip, confirm and send it to a Bluetooth thermal receipt printer through the RawBT Android app, and keep track of which slips were printed and when. Marathi and English, 58 mm or 80 mm paper.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#ffffff;--fg:#1b1b1b;--card:#f1f1f1;--line:#cfcfcf;--acc:#1a5fb4;--accfg:#ffffff;--ok:#1b7f3b;--okbg:#e3f4e8;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171a;--fg:#ececec;--card:#23262b;--line:#3a3f46;--acc:#7db3ff;--accfg:#0b1522;--ok:#6fdc8c;--okbg:#17301f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15171a;--fg:#ececec;--card:#23262b;--line:#3a3f46;--acc:#7db3ff;--accfg:#0b1522;--ok:#6fdc8c;--okbg:#17301f;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.4 system-ui,"Noto Sans Devanagari",sans-serif;padding:12px;max-width:640px;margin-inline:auto}
+h1{font-size:1.35rem;margin:0}h2{font-size:1.05rem;margin:0 0 6px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.btn,.btn2{display:inline-block;border-radius:12px;padding:12px 16px;min-height:48px;font:inherit;font-weight:600;border:2px solid var(--acc);cursor:pointer;text-align:center}
+.btn{background:var(--acc);color:var(--accfg)}.btn2{background:transparent;color:var(--acc)}
+.big{width:100%;font-size:1.1rem;margin:6px 0}
+.go{background:var(--ok);border-color:var(--ok);color:#fff}
+input,textarea,select{width:100%;padding:12px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;margin:2px 0 10px}
+label{font-size:.85rem;opacity:.8}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:0 0 12px}
+#msg{min-height:1.2em;margin:0 0 8px;font-size:.95rem;font-weight:600}
+.seg{display:flex;gap:6px;margin:0 0 10px}.seg button{flex:1;padding:10px 4px;font:inherit;font-size:.95rem;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg)}
+.seg button.on{background:var(--acc);color:var(--accfg);border-color:var(--acc);font-weight:700}
+.prog{font-weight:700;margin:2px 0 4px}.track{height:8px;background:var(--card);border-radius:4px;overflow:hidden;margin-bottom:10px}#bar{height:100%;width:0;background:var(--ok)}
+ul{list-style:none;margin:0;padding:0}
+li{background:var(--card);border-radius:12px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center;cursor:pointer}
+li.p{border-left:6px solid var(--ok)}
+li b{display:block}li span{font-size:.85rem;opacity:.75}
+.tick{color:var(--ok);font-weight:700;text-align:right;white-space:nowrap}.tick span{display:block;opacity:.9;font-weight:400}
+.note{font-size:.88rem;opacity:.78}.ok{color:var(--ok);font-weight:700}
+canvas{width:100%;max-width:384px;display:block;margin:10px auto;border:1px solid var(--line);background:#fff}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.box{background:var(--bg);border-radius:16px;padding:18px;width:100%;max-width:420px}
+#db{white-space:pre-line;margin:8px 0 14px}
+</style>
+</head>
+<body>
+<div id="msg" role="status"></div>
+
+<section id="home">
+  <div class="top"><h1>Voter Slip</h1>
+    <div><button class="btn2" id="hist" type="button">History / इतिहास</button> <button class="btn2" id="opt" type="button">Settings / सेटिंग्ज</button></div></div>
+  <div id="start" class="card" hidden>
+    <h2>Welcome / स्वागत</h2>
+    <p>1. Tap Settings, then Import CSV to load the voter list.<br>2. Choose paper width and tap Test print.<br>3. Come back here and search a voter.</p>
+    <button class="btn big" id="opt2" type="button">Open Settings / सेटिंग्ज उघडा</button>
+  </div>
+  <div id="tools" hidden>
+    <div class="prog" id="prog"></div><div class="track"><div id="bar"></div></div>
+    <input id="q" type="search" placeholder="Search voter / मतदार शोधा (name or no.)" autocomplete="off">
+    <div class="seg"><button type="button" data-f="all" class="on">All / सर्व</button><button type="button" data-f="todo">Not printed / बाकी</button><button type="button" data-f="done">Printed / झाले</button></div>
+    <select id="bsel" hidden aria-label="Booth"></select>
+    <ul id="list"></ul>
+  </div>
+</section>
+
+<section id="slip" hidden>
+  <div class="top"><button class="btn2" data-back type="button">← Back / मागे</button></div>
+  <h1 id="sname"></h1><div class="note" id="smeta"></div>
+  <canvas id="prev"></canvas>
+  <p id="sstat"></p>
+  <button class="btn big go" id="printBtn" type="button">Print / प्रिंट करा</button>
+  <button class="btn2 big" id="shareBtn" type="button">Printing did not open? Send as image / इमेज म्हणून पाठवा</button>
+  <button class="btn2 big" id="unmark" type="button">Undo last printed mark / खूण काढा</button>
+</section>
+
+<section id="options" hidden>
+  <div class="top"><button class="btn2" data-back type="button">← Back / मागे</button><h1>Settings / सेटिंग्ज</h1></div>
+  <div class="card"><h2>1. Voter list / मतदार यादी</h2>
+    <p class="note">CSV saved as UTF-8. Put these words in the first row: Sr No, Name and (optional) Booth. Without a Booth column, the booth below is used for everyone.</p>
+    <label class="btn big">Import CSV / यादी आयात करा<input id="file" type="file" accept=".csv,text/csv,text/plain,.txt" hidden></label>
+    <p class="note" id="info"></p>
+    <button class="btn2" id="clearV" type="button">Remove voter list</button></div>
+  <div class="card"><h2>2. Slip details / चिठ्ठीचा तपशील</h2>
+    <label for="header">Header line</label><input id="header">
+    <label for="title">Title</label><input id="title">
+    <label for="booth">Booth no. (used when the CSV has no booth)</label><input id="booth">
+    <label for="date">Date</label><input id="date">
+    <button class="btn2" id="todayBtn" type="button">Set today’s date</button>
+    <p></p><label for="candidates">Candidate lines (one per line)</label><textarea id="candidates" rows="4"></textarea>
+    <label for="footer">Footer</label><input id="footer"></div>
+  <div class="card"><h2>3. Printer / प्रिंटर</h2>
+    <p class="note">Install the free RawBT app, pair your printer in Bluetooth settings, and choose it inside RawBT. Open this page in Chrome.</p>
+    <label for="paper">Paper width</label><select id="paper"><option value="58">58 mm</option><option value="80">80 mm</option></select>
+    <label for="dark">Print darkness</label><select id="dark"><option value="110">Light</option><option value="140">Normal</option><option value="175">Dark</option></select>
+    <button class="btn big" id="testBtn" type="button">Test print / चाचणी प्रिंट</button></div>
+  <div class="card"><h2>Printed marks</h2><button class="btn2" id="resetL" type="button">Clear all printed marks</button></div>
+</section>
+
+<section id="log" hidden>
+  <div class="top"><button class="btn2" data-back type="button">← Back / मागे</button><h1>History / इतिहास</h1></div>
+  <p class="note" id="lsum"></p><ul id="llist"></ul>
+</section>
+
+<div id="dlg" hidden><div class="box"><h2 id="dt"></h2><div id="db"></div>
+  <button class="btn big go" id="dy" type="button"></button><button class="btn2 big" id="dn" type="button">Cancel / रद्द करा</button></div></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i);};
+var DEF={header:'|| श्री गणेशाय नमः ||',title:'TEMPLE ELECTION',booth:'1',date:'',
+ candidates:'President: Candidate A\nVice-President: Candidate B\nTreasurer: Candidate C',footer:'FOR VOTER INFORMATION ONLY',paper:'58',dark:'140'};
+function today(){var d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();}
+var S=Object.assign({},DEF,{date:today()}),V=[],L={},f='all',bs='',lim=100,cur=null,hold=false,onYes=null;
+try{var a=localStorage.getItem('vs_set');if(a)Object.assign(S,JSON.parse(a));a=localStorage.getItem('vs_voters');if(a)V=JSON.parse(a);a=localStorage.getItem('vs_log');if(a)L=JSON.parse(a);}catch(e){}
+function idx(){V.forEach(function(v,i){v.i=i;});}idx();
+function put(k,o){try{localStorage.setItem(k,JSON.stringify(o));return true;}catch(e){return false;}}
+function say(t,keep){$('msg').textContent=t;hold=!!keep;}
+function dg(s){return s.replace(/[०-९]/g,function(c){return String(c.charCodeAt(0)-0x966);});}
+function norm(s){return dg(s).toLowerCase().trim();}
+function pad(s){return /^\d+$/.test(s)?s.padStart(5,'0'):s;}
+function key(v){return v.s+'|'+v.n;}
+function fmt(t){return new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true});}
+function bth(v){return v.b||S.booth;}
+
+function parseCsv(t){t=t.replace(/^\uFEFF/,'');var rows=[],row=[],c='',q=false;
+ for(var i=0;i<t.length;i++){var ch=t[i];
+  if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++;}else q=false;}else c+=ch;}
+  else if(ch==='"')q=true;else if(ch===','){row.push(c);c='';}
+  else if(ch==='\n'){row.push(c);rows.push(row);row=[];c='';}else if(ch!=='\r')c+=ch;}
+ if(c||row.length){row.push(c);rows.push(row);}return rows;}
+
+$('file').addEventListener('change',function(e){var file=e.target.files[0];if(!file)return;
+ file.text().then(function(t){var rows=parseCsv(t),ix={sr:0,name:1,booth:-1},got={};
+  if(rows.length&&/\p{L}/u.test(rows[0][0]||'')){var h=rows.shift();
+   h.forEach(function(c,i){var x=c.toLowerCase();
+    if(!got.b&&/booth|बूथ|केंद्र/.test(x)){ix.booth=i;got.b=1;}
+    else if(!got.s&&/^\s*(sr|serial|क्र|अ\.?\s*क्र)/.test(x)){ix.sr=i;got.s=1;}
+    else if(!got.n&&/name|नाव|नांव/.test(x)){ix.name=i;got.n=1;}});}
+  var out=[];rows.forEach(function(r){var n=(r[ix.name]||'').trim();if(!n)return;
+   out.push({s:dg((r[ix.sr]||'').trim())||'-',n:n,b:ix.booth>-1?dg((r[ix.booth]||'').trim()):''});});
+  if(!out.length){say('No voters found. Use CSV UTF-8 with Sr No and Name columns.',true);return;}
+  V=out;idx();var saved=put('vs_voters',V);
+  say('Imported '+V.length+' voters'+(ix.booth>-1?' with booth numbers.':'. No Booth column found, so the default booth is used.')+(saved?'':' This browser would not save the list.'),true);
+  go('');}).catch(function(){say('Could not read that file.',true);});
+ e.target.value='';});
+
+function view(n){['home','slip','options','log'].forEach(function(x){$(x).hidden=x!==n;});}
+function go(h){if(location.hash.replace('#','')===h)route();else location.hash=h;}
+function route(){if(!hold)$('msg').textContent='';hold=false;var h=location.hash.replace('#','');
+ if(h==='options'){view('options');fillOptions();}
+ else if(h==='log'){view('log');renderLog();}
+ else if(/^slip-\d+$/.test(h)&&V[+h.slice(5)]){cur=V[+h.slice(5)];view('slip');renderSlip();}
+ else{view('home');renderHome();}
+ window.scrollTo(0,0);}
+window.addEventListener('hashchange',route);
+document.querySelectorAll('[data-back]').forEach(function(b){b.addEventListener('click',function(){go('');});});
+$('opt').onclick=$('opt2').onclick=function(){go('options');};
+$('hist').onclick=function(){go('log');};
+
+function renderHome(){var has=V.length>0;$('start').hidden=has;$('tools').hidden=!has;if(!has)return;
+ var done=0;V.forEach(function(v){if(L[key(v)])done++;});
+ $('prog').textContent='Printed / झाले: '+done+' of '+V.length;$('bar').style.width=(100*done/V.length)+'%';
+ var set={};V.forEach(function(v){if(v.b)set[v.b]=1;});
+ var bl=Object.keys(set).sort(function(a,b){return a.localeCompare(b,undefined,{numeric:true});});
+ if(bs&&!set[bs])bs='';var sel=$('bsel');sel.textContent='';
+ [''].concat(bl).forEach(function(b){var o=document.createElement('option');o.value=b;o.textContent=b?'Booth '+b:'All booths / सर्व केंद्र';sel.appendChild(o);});
+ sel.value=bs;sel.hidden=!bl.length;
+ var q=norm($('q').value);
+ var m=V.filter(function(v){if(bs&&v.b!==bs)return false;var p=!!L[key(v)];if(f==='todo'&&p)return false;if(f==='done'&&!p)return false;
+  if(!q)return true;var n=norm(v.n),s=norm(v.s);return n.indexOf(q)>-1||s===q||(/^\d+$/.test(q)&&s.indexOf(q)===0);});
+ var ul=$('list');ul.textContent='';
+ m.slice(0,lim).forEach(function(v){var t=L[key(v)]||[],li=document.createElement('li');if(t.length)li.className='p';
+  var d=document.createElement('div'),b=document.createElement('b'),sp=document.createElement('span');
+  b.textContent=v.n;sp.textContent='No. '+pad(v.s)+' · Booth '+bth(v);d.appendChild(b);d.appendChild(sp);li.appendChild(d);
+  if(t.length){var k=document.createElement('div');k.className='tick';k.textContent='✓ '+t.length+'×';var s2=document.createElement('span');s2.textContent=fmt(t[t.length-1]);k.appendChild(s2);li.appendChild(k);}
+  li.addEventListener('click',function(){go('slip-'+v.i);});ul.appendChild(li);});
+ if(!m.length){var e=document.createElement('p');e.className='note';e.textContent='No voters match.';ul.appendChild(e);}
+ if(m.length>lim){var more=document.createElement('button');more.className='btn2 big';more.type='button';more.textContent='Show more / आणखी ('+(m.length-lim)+')';more.onclick=function(){lim+=100;renderHome();};ul.appendChild(more);}}
+$('q').addEventListener('input',function(){lim=100;renderHome();});
+$('bsel').addEventListener('change',function(e){bs=e.target.value;lim=100;renderHome();});
+document.querySelectorAll('.seg button').forEach(function(b){b.addEventListener('click',function(){f=b.getAttribute('data-f');
+ document.querySelectorAll('.seg button').forEach(function(x){x.classList.toggle('on',x===b);});lim=100;renderHome();});});
+
+function drawSlip(v){
+ var W=S.paper==='80'?576:384,k=W/384,pd=10*k,inner=W-2*pd,booth=bth(v);
+ var c=document.createElement('canvas');c.width=W;c.height=Math.round(2600*k);
+ var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,c.height);g.fillStyle='#000';g.textBaseline='top';var y=8*k;
+ function font(sz,b){return (b?'bold ':'')+(sz*k)+'px "Noto Sans Devanagari","Mangal",sans-serif';}
+ function wrap(text,sz,b,w){g.font=font(sz,b);var out=[];text.split('\n').forEach(function(p){var line='';
+  p.split(' ').forEach(function(word){var t=line?line+' '+word:word;if(g.measureText(t).width>w&&line){out.push(line);line=word;}else line=t;});out.push(line);});return out;}
+ function block(text,sz,b,al,gap){if(!text||!text.trim())return;var lines=wrap(text,sz,b,inner),lh=sz*k*1.35;g.font=font(sz,b);
+  lines.forEach(function(ln){var w=g.measureText(ln).width;g.fillText(ln,al==='c'?(W-w)/2:pd,y);y+=lh;});y+=gap*k;}
+ function rule(){y+=4*k;g.fillRect(pd,y,inner,2*k);y+=12*k;}
+ function row(label,val){g.font=font(20,false);g.fillText(label,pd,y+4*k);g.font=font(28,true);var w=g.measureText(val).width;g.fillText(val,W-pd-w,y);y+=38*k;}
+ block(S.header,24,true,'c',2);block(S.title,34,true,'c',2);block('VOTER INFORMATION SLIP / मतदार माहिती चिठ्ठी',19,true,'c',2);rule();
+ row('Voter No. / मतदार क्र.',pad(v.s));row('Date / दिनांक',S.date);
+ block('Name / नाव',20,false,'l',0);block(v.n,28,true,'l',10);
+ var lh=30*k*1.35,bh=2*lh+20*k;g.lineWidth=3*k;g.strokeStyle='#000';g.strokeRect(pd+1.5*k,y,inner-3*k,bh);
+ g.font=font(30,true);['BOOTH NO. '+booth,'मतदान केंद्र क्र. '+booth].forEach(function(t,i){var w=g.measureText(t).width;g.fillText(t,(W-w)/2,y+10*k+i*lh);});
+ y+=bh+12*k;rule();block('CANDIDATE DETAILS / उमेदवार',24,true,'c',6);
+ (S.candidates||'').split('\n').forEach(function(l){block(l.trim(),22,true,'l',4);});
+ rule();block(S.footer,19,true,'c',2);
+ var o=document.createElement('canvas');o.width=W;o.height=Math.min(c.height,Math.ceil(y+14*k));o.getContext('2d').drawImage(c,0,0);return o;}
+
+function escpos(c){var W=c.width,H=c.height,wb=(W+7)>>3,th=+S.dark||140,d=c.getContext('2d').getImageData(0,0,W,H).data;
+ var parts=[Uint8Array.of(0x1B,0x40)];
+ for(var y0=0;y0<H;y0+=96){var rows=Math.min(96,H-y0),buf=new Uint8Array(8+wb*rows);
+  buf.set([0x1D,0x76,0x30,0,wb&255,wb>>8,rows&255,rows>>8]);
+  for(var r=0;r<rows;r++)for(var x=0;x<W;x++){var i=((y0+r)*W+x)*4,lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];if(lum<th)buf[8+r*wb+(x>>3)]|=0x80>>(x&7);}
+  parts.push(buf);}
+ parts.push(Uint8Array.of(0x1B,0x64,4));
+ var n=0;parts.forEach(function(p){n+=p.length;});var all=new Uint8Array(n),o=0;parts.forEach(function(p){all.set(p,o);o+=p.length;});return all;}
+function b64(u){var s='';for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);}
+
+function sendPrint(v,rec){var data;try{data=escpos(drawSlip(v));}catch(e){say('Could not prepare the slip: '+e.message);return;}
+ if(rec){var k=key(v);(L[k]=L[k]||[]).push(Date.now());put('vs_log',L);}
+ if(cur&&rec)renderSlip();
+ var m=$('msg');m.textContent='Sent to RawBT. Not opened? ';hold=false;
+ var a=document.createElement('a');a.href='rawbt:base64,'+b64(data);a.textContent='Tap here to open RawBT';a.style.color='var(--acc)';a.style.fontWeight='700';m.appendChild(a);a.click();}
+
+function ask(title,body,yes,fn){$('dt').textContent=title;$('db').textContent=body;$('dy').textContent=yes;onYes=fn;$('dlg').hidden=false;}
+$('dy').onclick=function(){$('dlg').hidden=true;var fn=onYes;onYes=null;if(fn)fn();};
+$('dn').onclick=function(){$('dlg').hidden=true;onYes=null;};
+
+function renderSlip(){var v=cur,t=L[key(v)]||[];$('sname').textContent=v.n;$('smeta').textContent='No. '+pad(v.s)+' · Booth '+bth(v);
+ var c=drawSlip(v),p=$('prev');p.width=c.width;p.height=c.height;p.getContext('2d').drawImage(c,0,0);
+ var st=$('sstat');st.textContent=t.length?'✓ Printed '+t.length+'× · last '+fmt(t[t.length-1]):'Not printed yet / अजून प्रिंट नाही';st.className=t.length?'ok':'note';
+ $('unmark').hidden=!t.length;}
+$('printBtn').onclick=function(){var v=cur,t=L[key(v)]||[];
+ var body=v.n+'\nNo. '+pad(v.s)+' · Booth '+bth(v);
+ if(t.length)body+='\n\nAlready printed '+t.length+'×, last on '+fmt(t[t.length-1])+'.';
+ ask(t.length?'Print again? / पुन्हा प्रिंट करायचे का?':'Print this slip? / ही चिठ्ठी प्रिंट करायची का?',body,'Yes, print / होय, प्रिंट करा',function(){sendPrint(v,true);});};
+$('shareBtn').onclick=function(){var v=cur;ask('Send slip as image? / इमेज पाठवायची का?',v.n+'\nNo. '+pad(v.s)+' · Booth '+bth(v)+'\n\nChoose RawBT in the share list to print it.','Yes, send / होय',function(){
+ drawSlip(v).toBlob(function(b){var file=new File([b],'slip.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).then(function(){var k=key(v);(L[k]=L[k]||[]).push(Date.now());put('vs_log',L);renderSlip();say('Shared. Choose RawBT to print.');}).catch(function(){say('Sharing was cancelled.');});}
+  else say('This browser cannot share images. Open the saved page in Chrome.');});});};
+$('unmark').onclick=function(){var v=cur;ask('Undo printed mark? / खूण काढायची का?',v.n+'\nThe last printed mark will be removed.','Yes, undo / होय',function(){
+ var k=key(v);if(L[k]){L[k].pop();if(!L[k].length)delete L[k];put('vs_log',L);}renderSlip();});};
+
+function renderLog(){var e=[],people=0;V.forEach(function(v){var t=L[key(v)];if(t&&t.length){people++;t.forEach(function(x){e.push({t:x,v:v});});}});
+ e.sort(function(a,b){return b.t-a.t;});$('lsum').textContent=e.length+' prints · '+people+' voters printed';
+ var ul=$('llist');ul.textContent='';
+ e.slice(0,300).forEach(function(x){var li=document.createElement('li');li.className='p';var d=document.createElement('div'),b=document.createElement('b'),sp=document.createElement('span');
+  b.textContent=x.v.n;sp.textContent='No. '+pad(x.v.s)+' · Booth '+bth(x.v);d.appendChild(b);d.appendChild(sp);li.appendChild(d);
+  var k=document.createElement('div');k.className='tick';k.textContent=fmt(x.t);li.appendChild(k);li.addEventListener('click',function(){go('slip-'+x.v.i);});ul.appendChild(li);});}
+
+function fillOptions(){['header','title','booth','date','footer','candidates','paper','dark'].forEach(function(id){$(id).value=S[id];});
+ $('info').textContent=V.length?V.length+' voters loaded'+(V.some(function(v){return v.b;})?' · booth numbers found':' · no booth column'):'No voter list loaded yet.';}
+['header','title','booth','date','footer','candidates','paper','dark'].forEach(function(id){$(id).addEventListener('input',function(){S[id]=$(id).value;put('vs_set',S);});});
+$('todayBtn').onclick=function(){S.date=today();$('date').value=S.date;put('vs_set',S);};
+$('testBtn').onclick=function(){sendPrint({s:'125',n:'राहुल पाटील / Rahul Patil',b:''},false);};
+$('clearV').onclick=function(){ask('Remove voter list?','All voters will be removed from this phone. Printed marks are kept.','Yes, remove',function(){V=[];try{localStorage.removeItem('vs_voters');}catch(e){}fillOptions();say('Voter list removed.');});};
+$('resetL').onclick=function(){ask('Clear printed marks?','Every tick and print time will be erased. This cannot be undone.','Yes, clear all',function(){L={};put('vs_log',L);say('Printed marks cleared.');});};
+route();
+})();
+</script>
+</body>
+</html>
